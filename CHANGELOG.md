@@ -4,7 +4,7 @@ Toutes les modifications notables d'IntraCherche sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le
 projet applique le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [3.5.0] — à paraître
+## [3.5.0] — 2026-11-27
 
 ### Ajouté
 
@@ -19,6 +19,7 @@ projet applique le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- Une nouvelle installation n'a plus d'index d'exemple à supprimer : les sources s'ajoutent depuis le panneau d'administration, et le guide d'installation décrit ce parcours.
 - Le `application.yaml` généré commence par un bloc « à renseigner d'abord » (annuaire et groupe d'administration, en clés à plat sans indentation) ; le panneau d'administration le réécrit de la même façon.
 - L'installateur donne au compte du service le droit d'écrire dans `/etc/intracherche` (fichiers toujours en `640`) pour que le panneau d'administration enregistre la configuration ; chaque fichier réécrit garde les droits de l'ancien et une sauvegarde est conservée.
 - IntraCherche est publié sous licence EUPL 1.2 : le fichier de licence `license.jwt`, la limite de trois résultats et les bandeaux d'expiration disparaissent.

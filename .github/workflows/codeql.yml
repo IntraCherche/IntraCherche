@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   analyze:
+    # Public repository only: code scanning is not available on the private one.
+    if: github.repository == 'IntraCherche/IntraCherche'
     runs-on: ubuntu-latest
     permissions:
       contents: read

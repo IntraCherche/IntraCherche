@@ -98,6 +98,13 @@ class MemoryEditorServiceTest {
     }
 
     @Test
+    void aSavedHeapNotYetAppliedCountsInThePreview() throws Exception {
+        Files.writeString(dir.resolve("jvm.conf"), "IC_HEAP_MB=3072\n");
+        var p = svc.preview(new MemoryEditorService.Input(null, null, null));
+        assertEquals(3072, p.budget().heapMb());
+    }
+
+    @Test
     void saveWritesAllThreeFiles() throws Exception {
         var r = svc.save(new MemoryEditorService.Input(1536L, 1536L, 4), Set.of());
         assertTrue(r.saved(), r.findings().toString());

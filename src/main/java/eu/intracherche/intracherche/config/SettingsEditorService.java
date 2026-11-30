@@ -171,9 +171,9 @@ public class SettingsEditorService {
                     return fail(findings, where, "Un nombre entier est attendu.");
                 }
                 if (e.min() != null && n < e.min())
-                    return fail(findings, where, "Au moins " + e.min() + (e.unit() == null ? "" : " " + e.unit()) + ".");
+                    return fail(findings, where, "Au moins " + quantity(e.min(), e.unit()) + ".");
                 if (e.max() != null && n > e.max())
-                    return fail(findings, where, "Au plus " + e.max() + (e.unit() == null ? "" : " " + e.unit()) + ".");
+                    return fail(findings, where, "Au plus " + quantity(e.max(), e.unit()) + ".");
                 return n >= Integer.MIN_VALUE && n <= Integer.MAX_VALUE ? (Object) (int) n : (Object) n;
             }
             case "groupSid" -> {
@@ -312,7 +312,7 @@ public class SettingsEditorService {
         Map<String, Object> merged = mergedFlat(new LinkedHashMap<>());
         java.util.function.Function<String, String> pick = key -> {
             Object v = candidate.get(key);
-            return v instanceof String t && !t.isBlank() ? t.trim() : v instanceof Number n ? String.valueOf(n) : str(merged.get(key));
+            return v instanceof String t && !t.isBlank() ? t.trim() : v instanceof Number || v instanceof Boolean ? String.valueOf(v) : str(merged.get(key));
         };
         String host = pick.apply("spring.mail.host");
         if (host.isBlank()) return java.util.Optional.of("Renseignez d'abord le serveur de courrier.");
@@ -323,6 +323,9 @@ public class SettingsEditorService {
         boolean auth = !"false".equals(pick.apply("spring.mail.properties.mail.smtp.auth"));
         boolean tls = !"false".equals(pick.apply("spring.mail.properties.mail.smtp.starttls.enable"));
         String from = candidate.get("alerts.email.from") instanceof String f && !f.isBlank() ? f.trim() : str(merged.get("alerts.email.from"));
+        if (auth && pick.apply("spring.mail.username").isBlank())
+            return java.util.Optional.of("Le serveur est réglé pour demander une connexion, mais aucun compte d'envoi n'est renseigné : "
+                    + "renseignez le compte et son mot de passe, ou désactivez « Le serveur demande une connexion » dans les réglages avancés.");
         if (mailTester == null) return java.util.Optional.of("Essai indisponible.");
         return mailTester.send(host, port, pick.apply("spring.mail.username"), pwd, auth, tls,
                 from.isBlank() ? to.trim() : from, to.trim());
@@ -501,4 +504,10 @@ public class SettingsEditorService {
             throw new IllegalStateException("Cannot read " + file + ": " + e.getMessage(), e);
         }
     }
+    /** "1 minute", "5 minutes": the catalog writes its units in the plural. */
+    private static String quantity(long n, String unit) {
+        if (unit == null) return String.valueOf(n);
+        return n + " " + (n == 1 && unit.endsWith("s") ? unit.substring(0, unit.length() - 1) : unit);
+    }
+
 }

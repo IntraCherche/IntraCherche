@@ -220,7 +220,7 @@ public class IndexesEditorService {
         cfg.setSmbUser(dir.smbUser());
         cfg.setSmbPassword(password);
         cfg.setSmbDomain(blank(dir.smbDomain()) ? null : dir.smbDomain().trim());
-        try (SmbClientManager smb = new SmbClientManager()) {
+        try (SmbClientManager smb = new SmbClientManager().singleAttempt()) {
             smb.registerConfig(cfg);
             DiskShare share = smb.getShare(cfg.getSmbServer(), cfg.getSmbShare());
             int n = share.list("").size();

@@ -491,14 +491,6 @@ server:
     key-store-password: "${KEYSTORE_PASSWORD}"
     key-alias: intracherche
 
-# ─── OPTIONAL: SMTP for alert emails. Uncomment and fill in to enable. ───
-# spring:
-#   mail:
-#     host: smtp.corp.local
-#     port: 587
-#     username: "alerts@corp.local"
-#     password: "CHANGE_ME"
-
 llm:
   ollamaUrl: "${CONFIGURED_OLLAMA_URL}"
   model: "${OLLAMA_MODEL}"
@@ -530,7 +522,7 @@ if [[ ! -f "$CONFIG_DIR/indexes.yaml" ]]; then
     cp "$BUNDLE_DIR/config/indexes.yaml.template" "$CONFIG_DIR/indexes.yaml"
     chown root:"$IC_USER" "$CONFIG_DIR/indexes.yaml"
     chmod 640 "$CONFIG_DIR/indexes.yaml"
-    warn "Edit $CONFIG_DIR/indexes.yaml to define your document sources before starting IntraCherche."
+    info "No document source yet: add them from the administration panel once IntraCherche is started."
 else
     # visibleToGroups became required in 3.3.0: without it the application refuses to start.
     # An index that predates it was visible to every user, so write that down explicitly,
@@ -646,8 +638,14 @@ if (( SOLR_HEAP_MB > 4096 )); then SOLR_HEAP_MB=4096; fi
 if [[ ! -f "$SOLR_IN_SH" ]]; then
     warn "$SOLR_IN_SH not found — Solr keeps its default 512 MB heap."
 else
-    # Whatever stands outside our own block is the admin's.
-    if sed '/^# BEGIN IntraCherche heap/,/^# END IntraCherche heap/d' "$SOLR_IN_SH" \
+    # A block the administration panel wrote holds the admin's own choice, like jvm.conf: an
+    # upgrade keeps it. Whatever stands outside our own block is the admin's too.
+    if grep -q '^# BEGIN IntraCherche heap (written by the administration panel' "$SOLR_IN_SH"; then
+        SOLR_HEAP_MB=$(sed -n '/^# BEGIN IntraCherche heap/,/^# END IntraCherche heap/s/^SOLR_HEAP="\([0-9]*\)m".*/\1/p' "$SOLR_IN_SH" | tail -1)
+        SOLR_HEAP_MB=${SOLR_HEAP_MB:-1024}
+        info "Solr heap: ${SOLR_HEAP_MB} MB, as set from the administration panel — kept."
+        SOLR_HEAP_SUMMARY="  Solr heap:     ${SOLR_HEAP_MB} MB  (set from the administration panel)"
+    elif sed '/^# BEGIN IntraCherche heap/,/^# END IntraCherche heap/d' "$SOLR_IN_SH" \
             | grep -qE '^[[:space:]]*(SOLR_HEAP|SOLR_JAVA_MEM)='; then
         warn "$SOLR_IN_SH already sets SOLR_HEAP or SOLR_JAVA_MEM — Solr's heap is left untouched."
     else
@@ -786,9 +784,12 @@ echo "  IntraCherche is enabled at boot and will start automatically on reboot."
 echo ""
 echo "  Next steps:"
 if [[ "$CONFIG_READY" != true ]]; then
-echo "  1. Edit ${CONFIG_DIR}/application.yaml — replace every CHANGE_ME (LDAP required, SMTP optional)."
-echo "  2. Edit ${CONFIG_DIR}/indexes.yaml to define your document sources."
-echo "  3. Start: systemctl start intracherche"
+echo "  1. Edit the \"SET THESE UP FIRST\" block at the top of ${CONFIG_DIR}/application.yaml:"
+echo "     replace every CHANGE_ME (directory and admin group). Everything else, mail included,"
+echo "     is set afterwards from the administration panel."
+echo "  2. Import the LDAPS certificate authority (INSTALL.md), then: systemctl restart intracherche"
+echo "  3. Log in as a member of the admin group and add your document sources:"
+echo "     Administration > Configuration > Index."
 else
 echo "  Existing configuration kept. Review ${CONFIG_DIR}/application.yaml and"
 echo "  ${CONFIG_DIR}/indexes.yaml if anything changed, then:"

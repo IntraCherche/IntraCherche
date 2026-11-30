@@ -108,7 +108,9 @@ public class MemoryEditorService {
 
     public PreviewResult preview(Input in) {
         MemoryView cur = read();
-        long heap = in.appHeapMb() != null ? in.appHeapMb() : cur.runningHeapMb();
+        // A value saved and not yet applied counts: it is what the next start will use.
+        long heap = in.appHeapMb() != null ? in.appHeapMb()
+                : cur.configuredHeapMb() != null ? cur.configuredHeapMb() : cur.runningHeapMb();
         long solr = in.solrHeapMb() != null ? in.solrHeapMb() : cur.solrHeapMb();
         int reserved = in.reservedRamGb() != null ? in.reservedRamGb() : cur.reservedRamGb();
         List<Finding> f = new ArrayList<>();
@@ -131,7 +133,7 @@ public class MemoryEditorService {
         ResourceValidator.Preview b = validator.preview(heap, solr, reserved);
         if (b.servicesKnown() && b.minimumMb() > b.budgetMb()) {
             f.add(err("budget", "Avec ces valeurs, même un seul processus par service ne tient pas en mémoire ("
-                    + gb(b.minimumMb()) + " Go nécessaires, " + gb(Math.max(0, b.budgetMb())) + " Go disponibles) : "
+                    + b.minimumMb() + " Mo nécessaires, " + Math.max(0, b.budgetMb()) + " Mo disponibles) : "
                     + "l'application refuserait de démarrer. Réduisez un tas, désactivez Sherlock ou ajoutez de la mémoire."));
         } else if (b.servicesKnown() && b.neededMb() > b.budgetMb()) {
             f.add(new Finding(ConfigCheckService.WARNING, "mémoire", "budget",

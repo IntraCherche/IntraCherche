@@ -6,6 +6,11 @@ import { useAuthStore } from '../stores/auth'
 // the wait for the first byte: ten seconds cut off large files on any link slower than a LAN.
 export const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000
 
+// Admin actions that wait on another server (file share, mail, directory) or write files after checking
+// against one: that server's own time limit is 10 to 15 s, so the default would give up first and the
+// panel would report a bare failure instead of the reason.
+export const SLOW_CALL_TIMEOUT_MS = 60 * 1000
+
 const apiClient = axios.create({
   baseURL: '/api',
   timeout: 10000,

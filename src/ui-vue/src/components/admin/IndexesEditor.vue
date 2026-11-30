@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import apiClient from '../../plugins/axios'
+import apiClient, { SLOW_CALL_TIMEOUT_MS } from '../../plugins/axios'
 
 interface Dir { smbServer: string; smbShare: string; smbUser: string; smbDomain: string | null; smbPassword: string | null; passwordSet: boolean }
 interface Index {
@@ -80,7 +80,7 @@ function payload(): Index[] {
 async function check() {
   busy.value = true
   try {
-    const { data } = await apiClient.post<Finding[]>('/admin/indexes-config/validate', payload())
+    const { data } = await apiClient.post<Finding[]>('/admin/indexes-config/validate', payload(), { timeout: SLOW_CALL_TIMEOUT_MS })
     findings.value = data
     if (!data.length) findings.value = [{ severity: 'info', scope: '', where: '', message: 'Aucun problème détecté.' }]
   } catch {
@@ -92,7 +92,7 @@ async function save() {
   busy.value = true
   try {
     const { data } = await apiClient.put<{ saved: boolean; findings: Finding[]; backup: string | null }>(
-      '/admin/indexes-config', payload(), { validateStatus: s => s === 200 || s === 422 })
+      '/admin/indexes-config', payload(), { validateStatus: s => s === 200 || s === 422, timeout: SLOW_CALL_TIMEOUT_MS })
     findings.value = data.findings
     if (data.saved) {
       await load()
@@ -108,7 +108,7 @@ async function testShare(ix: Index, d: Dir, key: string) {
   shareTests.value[key] = { ok: false, message: 'Test en cours…', busy: true }
   try {
     const { data } = await apiClient.post<{ ok: boolean; message: string }>('/admin/indexes-config/test-share',
-      { coreName: ix.coreName, dir: d })
+      { coreName: ix.coreName, dir: d }, { timeout: SLOW_CALL_TIMEOUT_MS })
     shareTests.value[key] = data
   } catch {
     shareTests.value[key] = { ok: false, message: 'Le test a échoué.' }

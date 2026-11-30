@@ -107,6 +107,19 @@ class SmbClientManagerTest {
         verify(wedged).close();
     }
 
+    @Test
+    void aConnectionTestTriesTheAccountOnce() throws Exception {
+        SMBClient client = mock(SMBClient.class);
+        Connection conn = mock(Connection.class);
+        when(client.connect(SERVER)).thenReturn(conn);
+        when(conn.authenticate(any(AuthenticationContext.class))).thenThrow(new SMBRuntimeException("logon failure"));
+        SmbClientManager manager = new SmbClientManager(() -> client).singleAttempt();
+        manager.registerConfig(smbConfig());
+
+        assertThatThrownBy(() -> manager.getShare(SERVER, SHARE)).isInstanceOf(java.io.IOException.class);
+        verify(conn).authenticate(any(AuthenticationContext.class));
+    }
+
     /** A healthy client whose share belongs to the given session, as smbj's TreeConnect says. */
     private static SMBClient clientWithShare(DiskShare share, Session session) throws Exception {
         SMBClient client = mock(SMBClient.class);

@@ -58,6 +58,7 @@ valeurs `CHANGE_ME` que vous renseignez ensuite. Préparez :
   utilisateurs (ex. `CN=Users`) ;
 - le certificat de l'**autorité de certification racine** de l'entreprise, au format PEM (voir
   « Connexion LDAPS au contrôleur de domaine ») ;
+- un groupe AD pour les administrateurs d'IntraCherche, et son SID ;
 - les partages SMB à indexer, avec un compte de service qui les lit ;
 - l'ouverture des ports **8443** (HTTPS) et **8080** (redirection) sur le pare-feu du serveur.
 
@@ -114,8 +115,8 @@ vectorisation, reclassement), installe Ollama avec le modèle de Sherlock, gén�
 question**.
 
 Lors d'une première installation, la configuration contient encore des `CHANGE_ME` : le service
-n'est donc **pas** démarré. Renseignez-la (sections suivantes) puis lancez
-`sudo systemctl start intracherche`.
+n'est donc **pas** démarré. Suivez « Configuration après l'installation » (étapes A à C), qui le
+démarre, puis revenez à l'étape 4.
 
 ### 4. Vérifier le démarrage
 
@@ -146,7 +147,10 @@ grep -E '\[(ocr|ner|embedding|reranker)\]' /var/log/intracherche/app.log | grep 
 
 ---
 
-## Configuration post-installation
+## Configuration après l'installation
+
+Trois étapes. Seules les deux premières se font en ligne de commande ; la troisième, comme les
+changements ultérieurs, se fait dans le panneau d'administration.
 
 ### Variables à adapter
 
@@ -162,14 +166,33 @@ BIND_USER="ldap-reader@corp.local"   # compte de liaison en lecture seule
 TEST_LOGIN=votrelogin                # un identifiant (sAMAccountName) existant
 ```
 
-### Connexion LDAPS au contrôleur de domaine (obligatoire)
+### A. Renseigner l'annuaire et le groupe d'administration (obligatoire)
 
-L'authentification se fait via l'Active Directory en LDAPS. Renseignez d'abord les valeurs
-`CHANGE_ME` du bloc « SET THESE UP FIRST », au début de `/etc/intracherche/application.yaml`
-(clés à plat, sans indentation) : `spring.ldap.urls` (`ldaps://<DC_HOST>:636`), `spring.ldap.base`
-(`BASE_DN`), `spring.ldap.username` (`BIND_USER`), `spring.ldap.password`, la base de recherche des
-utilisateurs et `admin.adminGroupSid` (le groupe qui administre). Ensuite, tout se règle depuis le
-panneau d'administration.
+Les valeurs à fournir sont regroupées au début de `/etc/intracherche/application.yaml`, dans le bloc
+« SET THESE UP FIRST » : une clé par ligne, sans indentation.
+
+```bash
+sudo nano /etc/intracherche/application.yaml
+```
+
+| Clé | Valeur | Exemple |
+|---|---|---|
+| `spring.ldap.urls` | Adresse LDAPS du contrôleur (son nom complet) | `"ldaps://dc.corp.local:636"` |
+| `spring.ldap.base` | DN de base de l'annuaire | `"dc=corp,dc=local"` |
+| `spring.ldap.username` | Compte de liaison en lecture seule | `"ldap-reader@corp.local"` |
+| `spring.ldap.password` | Son mot de passe | |
+| `spring.security.ldap.user.search-base` | Dossier des utilisateurs, relatif au DN de base | `"CN=Users"` |
+| `admin.adminGroupSid` | SID du groupe qui administre IntraCherche | `"S-1-5-21-…-1112"` |
+
+Laissez `spring.security.ldap.user.search-filter` tel quel. Remplacez **tous** les `CHANGE_ME`.
+
+Créez un groupe AD dédié à l'administration. Son SID s'obtient sous Windows par
+`(Get-ADGroup -Identity "<groupe>" -Properties ObjectSID).ObjectSID.Value`. Sans lui, le panneau
+d'administration reste fermé à tous.
+
+### B. Connexion LDAPS au contrôleur de domaine (obligatoire)
+
+L'authentification se fait via l'Active Directory en LDAPS.
 
 Sur un serveur neuf, **deux conditions** doivent en plus être réunies. Sans elles, le login
 échoue avec le message générique « Invalid username or password » (voir *Dépannage*).
@@ -229,7 +252,7 @@ manquante ; le code `62`, un nom différent de celui du certificat : utilisez da
 `spring.ldap.urls` le nom exact (FQDN), pas une IP ni un alias. Un fichier PEM commence par
 `-----BEGIN CERTIFICATE-----` ; s'il est binaire : `openssl x509 -inform DER -in corp-ca.cer -out corp-ca.crt`.
 
-**2d. Importer le certificat dans la JVM du service, puis redémarrer.**
+**2d. Importer le certificat dans la JVM du service, puis (re)démarrer.**
 
 ```bash
 EXEC_PATH=$(systemctl show -p ExecStart intracherche | grep -o 'path=[^ ;]*' | cut -d= -f2)
@@ -243,7 +266,8 @@ sudo "$KEYTOOL" -importcert -noprompt -alias corp-ca -file corp-ca.crt \
 sudo systemctl restart intracherche
 ```
 
-La commande doit répondre `Certificate was added to keystore`. `changeit` est le mot de passe par
+La commande doit répondre `Certificate was added to keystore` (« Certificat ajouté au fichier de clés »
+sur un serveur en français ; l'avertissement sur l'option `-cacerts` est sans conséquence). `changeit` est le mot de passe par
 défaut du magasin de la JVM : saisissez-le tel quel. **Le redémarrage est obligatoire** : la JVM ne
 lit son magasin qu'à son démarrage. **Importez exactement le fichier contrôlé en 2c.**
 
@@ -258,14 +282,37 @@ magasin ne contient pas le bon certificat. (Pour le magasin sous `/etc/ssl/certs
 introuvable ou le remplacement d'un certificat déjà importé, nous pouvons vous accompagner,
 voir `OFFRE.md`.)
 
+### C. Configurer depuis le panneau d'administration
+
+Connectez-vous sur `https://<nom-du-serveur>:8443` avec un membre du groupe d'administration, puis
+ouvrez **Administration > Configuration** :
+
+| Onglet | Ce qu'on y fait |
+|---|---|
+| **Diagnostic** | Voir ce qui, dans les fichiers de configuration, serait ignoré ou refusé |
+| **Index** | Ajouter les sources de documents (voir ci-dessous) |
+| **Réglages courants** | Indexation, durée des connexions, journal d'audit, Sherlock, courriel des alertes |
+| **Annuaire** | Modifier la connexion à l'annuaire, testée avant tout enregistrement |
+| **Mémoire** | Mémoire de l'application et de Solr, bornées par la mémoire du serveur |
+| **Réglages avancés** | Adresses des services, GPU, modèles : à ne modifier qu'en connaissance de cause |
+
+Chaque réglage est expliqué à l'écran et vérifié avant d'être enregistré. **Les changements prennent
+effet au redémarrage** : après un enregistrement, cliquez sur « Redémarrer l'application… »
+(l'application est indisponible environ une minute).
+
 ### Définir les sources de documents (obligatoire)
 
-L'installateur crée un modèle dans `/etc/intracherche/indexes.yaml`. Il définit les partages à
-indexer. Éditez-le :
+Une nouvelle installation n'a aucun index. Dans l'onglet **Index** :
 
-```bash
-sudo nano /etc/intracherche/indexes.yaml
-```
+1. « + Ajouter un index » : donnez-lui un nom (lettres, chiffres, `_` et `-` ; il est définitif).
+2. Choisissez qui le voit : tous les utilisateurs, ou certains groupes de l'annuaire (nom
+   « antérieur à Windows 2000 », vérifié à l'enregistrement).
+3. Indiquez le ou les partages SMB (serveur, partage, compte de service qui les lit, mot de passe,
+   domaine facultatif) et utilisez « Tester ».
+4. « Enregistrer », puis redémarrez. L'indexation commence seule.
+
+Le panneau écrit `/etc/intracherche/indexes.yaml`. Voici son format, pour qui préfère l'éditer à la
+main (`sudo nano /etc/intracherche/indexes.yaml`, puis `sudo systemctl restart intracherche`) :
 
 ```yaml
 indexes:
@@ -303,22 +350,13 @@ indexes:
 | `allowedExtensions` | non | `pdf, doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, txt, eml, msg` | Extensions indexées. |
 | `indexedDirs` | oui | — | Les sources : `mountType: SMB`, `smbServer`, `smbShare`, `smbUser`, `smbPassword`, `smbDomain` (facultatif). |
 
-Puis : `sudo systemctl restart intracherche`.
+### Courriel des alertes (facultatif)
 
-### Restreindre le panneau d'administration
-
-Le panneau d'administration (`/admin`) est fermé à tous tant que ce paramètre n'est pas
-renseigné. **À faire avant la mise en production.** Créez un groupe AD dédié et ajoutez son SID
-dans `/etc/intracherche/application.yaml` :
-
-```yaml
-admin:
-  adminGroupSid: "S-1-5-21-123456789-987654321-111111111-5678"
-```
-
-Le SID d'un groupe s'obtient sous Windows par
-`(Get-ADGroup -Identity "<groupe>" -Properties ObjectSID).ObjectSID.Value`. Puis :
-`sudo systemctl restart intracherche`.
+Sans serveur de courrier, aucun courriel n'est envoyé : les alertes restent visibles dans la cloche
+de l'application. Pour les envoyer aussi par courriel, renseignez dans **Réglages courants** le
+serveur SMTP, le port, le compte et son mot de passe, puis « Envoyer un message d'essai ». Pour un
+relais qui n'exige pas de connexion, désactivez « Le serveur demande une connexion » dans les réglages
+avancés.
 
 ---
 
@@ -378,6 +416,10 @@ seul : **vous n'avez normalement rien à faire**.
   (de l'ordre de 6 minutes sur un processeur de bureau modeste). Si c'est trop long pour vos
   utilisateurs, une carte graphique est la solution : `LISEZMOI-GPU.md`, dans cette archive, explique
   comment IntraCherche s'y connecte.
+
+Les deux réglages ci-dessous se font dans **Administration > Configuration > Réglages courants**
+(« Activer Sherlock », « Groupe autorisé à utiliser Sherlock ») ; à la main, voici leur écriture.
+
 - **Restreindre l'accès** : par défaut, tout utilisateur authentifié y a accès. Pour le réserver à
   un groupe AD, créez le groupe et ajoutez son SID :
 
@@ -396,7 +438,7 @@ seul : **vous n'avez normalement rien à faire**.
   Le panneau Sherlock disparaît, le reste de la recherche fonctionne. Vous pouvez alors aussi
   arrêter l'Ollama fourni : `sudo systemctl disable --now intracherche-ollama`.
 
-Après toute modification : `sudo systemctl restart intracherche`.
+Après toute modification, redémarrez (bouton du panneau, ou `sudo systemctl restart intracherche`).
 
 > Sherlock est **expérimental** et optimisé pour les questions en **français**.
 
@@ -549,14 +591,15 @@ nom) et le signale dans le panneau d'administration avec le réglage conseillé.
 mémoire est augmentée (voir ci-dessous) ou si le fichier est modifié.
 
 Si cela se répète, augmentez la mémoire de l'application. L'installateur la fixe au huitième de la
-mémoire du serveur (4 Go pour 32 Go). Créez `/etc/intracherche/jvm.conf` :
+mémoire du serveur (4 Go pour 32 Go). Le plus simple : **Administration > Configuration > Mémoire**,
+puis redémarrer. À la main, si le panneau n'est pas accessible, créez `/etc/intracherche/jvm.conf` :
 
 ```
 IC_HEAP_MB=8192
 ```
 
-puis `sudo systemctl restart intracherche`. Ce fichier n'est jamais modifié par l'installateur : la
-valeur survit aux mises à jour. Vérification : `ps -o args= -C java | grep -o 'Xmx[0-9a-z]*'`.
+puis `sudo systemctl restart intracherche`. L'installateur ne modifie jamais la valeur de ce fichier :
+elle survit aux mises à jour. Vérification : `ps -o args= -C java | grep -o 'Xmx[0-9a-z]*'`.
 Joignez `app.log` (les lignes qui précèdent la première erreur `OutOfMemoryError`) à votre demande
 d'assistance.
 
@@ -565,8 +608,10 @@ d'assistance.
 Un document très long (plusieurs milliers de pages) n'est jamais indexé, ou la recherche se fige,
 avec dans `app.log` : `Timeout occurred while waiting response from server at: http://localhost:8983/solr/…`.
 Solr a un tas de 512 Mo par défaut dans les versions antérieures à 3.3.1. Mettez
-IntraCherche à jour, ou fixez le tas à la main : dans `/opt/intracherche/solr/bin/solr.in.sh`,
-ajoutez `SOLR_HEAP="2048m"` (hors du bloc `IntraCherche heap`, qui serait réécrit), puis
+IntraCherche à jour, puis réglez la mémoire de Solr dans **Administration > Configuration >
+Mémoire** (la valeur survit aux mises à jour) et redémarrez. À la main, si le panneau n'est pas
+accessible : dans `/opt/intracherche/solr/bin/solr.in.sh`, ajoutez `SOLR_HEAP="2048m"` (hors du bloc
+`IntraCherche heap`, que l'installateur ou le panneau réécrivent), puis
 `sudo systemctl restart intracherche`. Si un document reste en échec, abaissez
 `indexing-config.maxFileSizeMb` ou `indexing-config.maxTextChars` dans `application.yaml` : il ne
 sera alors indexé que par son nom.

@@ -51,6 +51,8 @@ public class SmbClientManager implements AutoCloseable {
     // Base back-off between session-open retries; package-private so tests can shrink it.
     volatile long baseRetryDelayMs = 2000L;
 
+    private volatile int maxAttempts = 3;
+
     public SmbClientManager() {
         this(() -> new SMBClient(SMB_CONFIG));
     }
@@ -59,6 +61,15 @@ public class SmbClientManager implements AutoCloseable {
     SmbClientManager(Supplier<SMBClient> clientFactory) {
         this.clientFactory = clientFactory;
         this.client = clientFactory.get();
+    }
+
+    /**
+     * For a connection test someone is waiting on: a failure is reported at once, and a mistyped
+     * password counts once against the account's lockout threshold, not three times.
+     */
+    public SmbClientManager singleAttempt() {
+        maxAttempts = 1;
+        return this;
     }
 
     // Keyed on server AND share. The same share name can live on two servers — a share that
@@ -118,7 +129,6 @@ public class SmbClientManager implements AutoCloseable {
     }
 
     private Session openSessionWithRetry(IndexedDirConfig config, String sessionKey) throws IOException {
-        int maxAttempts = 3;
         Exception lastException = null;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {

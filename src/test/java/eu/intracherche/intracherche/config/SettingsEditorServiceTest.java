@@ -182,8 +182,10 @@ class SettingsEditorServiceTest {
                 Mockito.anyBoolean(), Mockito.any(), Mockito.any())).thenReturn(java.util.Optional.empty());
         var env = new org.springframework.mock.env.MockEnvironment().withProperty("spring.config.additional-location", "file:" + file);
         var s = new SettingsEditorService(env, new ConfigCheckService(env, new IndexesConfig()), null, ldap, mail);
-        assertTrue(s.testMail(Map.of("spring.mail.host", "smtp.example.org", "spring.mail.port", 25), "me@example.org").isEmpty());
-        Mockito.verify(mail).send("smtp.example.org", 25, "", "stored-secret", true, true, "intracherche-noreply@corp.local", "me@example.org");
+        assertTrue(s.testMail(Map.of("spring.mail.host", "smtp.example.org", "spring.mail.port", 25,
+                "spring.mail.properties.mail.smtp.auth", false), "me@example.org").isEmpty());
+        Mockito.verify(mail).send("smtp.example.org", 25, "", "stored-secret", false, true, "intracherche-noreply@corp.local", "me@example.org");
+        assertTrue(s.testMail(Map.of("spring.mail.host", "smtp.example.org"), "me@example.org").get().contains("aucun compte"));
         assertTrue(s.testMail(Map.of(), "me@example.org").get().contains("serveur de courrier"));
         assertTrue(s.testMail(Map.of("spring.mail.host", "h"), "not-an-address").isPresent());
     }

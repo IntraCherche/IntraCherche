@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import apiClient from '../../plugins/axios'
+import apiClient, { SLOW_CALL_TIMEOUT_MS } from '../../plugins/axios'
 
 interface Config {
   totalRamMb: number; runningHeapMb: number; configuredHeapMb: number | null; jvmConfAvailable: boolean
@@ -85,7 +85,7 @@ async function save() {
   busy.value = true
   try {
     const { data } = await apiClient.put<{ saved: boolean; findings: Finding[]; backups: string[] }>(
-      '/admin/memory', payload(), { validateStatus: s => s === 200 || s === 422 })
+      '/admin/memory', payload(), { validateStatus: s => s === 200 || s === 422, timeout: SLOW_CALL_TIMEOUT_MS })
     findings.value = data.findings
     if (data.saved) {
       const b = data.backups.join(' ; ') || null

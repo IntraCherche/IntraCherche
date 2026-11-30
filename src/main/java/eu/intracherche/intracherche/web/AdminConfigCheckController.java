@@ -201,15 +201,24 @@ public class AdminConfigCheckController {
                     "Cette installation n'est pas lancée par systemd : redémarrez l'application manuellement."));
         }
         auditService.logAdminAction(request, username(), "APP_RESTART", "demandé depuis le panneau d'administration");
-        Thread t = new Thread(() -> {
+        restartThread(() -> {
             try { Thread.sleep(500); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
             log.warn("Restart requested from the administration panel: exiting with code {}", RESTART_EXIT_CODE);
             int code = SpringApplication.exit(context, () -> RESTART_EXIT_CODE);
             System.exit(code);
-        }, "admin-restart");
-        t.setDaemon(true);
-        t.start();
+        }).start();
         return ResponseEntity.accepted().body(Map.of("restarting", true));
+    }
+
+    /**
+     * Not a daemon, whatever the request thread that creates it is: closing the context ends the last
+     * other non-daemon threads, and the JVM would then exit by itself with status 0 before
+     * {@code System.exit} is reached — which systemd takes for a normal stop and does not restart.
+     */
+    static Thread restartThread(Runnable exit) {
+        Thread t = new Thread(exit, "admin-restart");
+        t.setDaemon(false);
+        return t;
     }
 
     private static java.util.Set<String> authorities() {

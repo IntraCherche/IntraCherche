@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import apiClient from '../../plugins/axios'
+import apiClient, { SLOW_CALL_TIMEOUT_MS } from '../../plugins/axios'
 
 interface Setting {
   key: string; tier: string; group: string; label: string; type: string; help: string
@@ -71,7 +71,7 @@ function payload() {
 async function check() {
   busy.value = true
   try {
-    const { data } = await apiClient.post<Finding[]>('/admin/settings/validate', payload())
+    const { data } = await apiClient.post<Finding[]>('/admin/settings/validate', payload(), { timeout: SLOW_CALL_TIMEOUT_MS })
     findings.value = data.length ? data : [{ severity: 'info', scope: '', where: '', message: 'Aucun problème détecté.' }]
   } catch {
     findings.value = [{ severity: 'error', scope: '', where: '', message: 'La vérification a échoué.' }]
@@ -82,7 +82,7 @@ async function save() {
   busy.value = true
   try {
     const { data } = await apiClient.put<{ saved: boolean; findings: Finding[]; backup: string | null }>(
-      '/admin/settings', payload(), { validateStatus: s => s === 200 || s === 422 })
+      '/admin/settings', payload(), { validateStatus: s => s === 200 || s === 422, timeout: SLOW_CALL_TIMEOUT_MS })
     findings.value = data.findings
     if (data.saved) {
       await load()
@@ -98,7 +98,8 @@ const ldapResult = ref<{ ok: boolean; message: string } | null>(null)
 async function testLdap() {
   ldapResult.value = { ok: true, message: 'Test en cours…' }
   try {
-    const { data } = await apiClient.post<{ ok: boolean; message: string }>('/admin/settings/test-ldap', payload())
+    const { data } = await apiClient.post<{ ok: boolean; message: string }>('/admin/settings/test-ldap', payload(),
+      { timeout: SLOW_CALL_TIMEOUT_MS })
     ldapResult.value = data
   } catch {
     ldapResult.value = { ok: false, message: 'Le test a échoué.' }
@@ -111,7 +112,7 @@ async function testMail() {
   mailResult.value = { ok: true, message: 'Envoi en cours…' }
   try {
     const { data } = await apiClient.post<{ ok: boolean; message: string }>(
-      '/admin/settings/test-mail', { settings: payload(), to: mailTo.value })
+      '/admin/settings/test-mail', { settings: payload(), to: mailTo.value }, { timeout: SLOW_CALL_TIMEOUT_MS })
     mailResult.value = data
   } catch {
     mailResult.value = { ok: false, message: "L'essai a échoué." }
