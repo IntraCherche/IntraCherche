@@ -7,11 +7,11 @@
 > except for the security policy and the contribution guide.*
 
 IntraCherche est un moteur de recherche documentaire qui fonctionne sur votre propre serveur, sans
-connexion à Internet. Il indexe vos partages de fichiers Windows (SMB), pages scannées comprises,
-et ne montre à chaque utilisateur que les documents auxquels ses droits Active Directory lui donnent
-accès. Un assistant, Sherlock, répond en français aux questions à partir des documents eux-mêmes et
-cite les passages sur lesquels il s'appuie. Rien n'est envoyé à un service extérieur, pas même pour
-l'intelligence artificielle.
+connexion à Internet. Il indexe vos partages de fichiers Windows (SMB), pages scannées comprises, et
+ne montre à chaque utilisateur que les documents auxquels ses droits Active Directory lui donnent
+accès. Un assistant bibliothécaire, Sherlock, répond en français aux questions à partir des
+documents eux-mêmes et cite les passages sur lesquels il s'appuie. Rien n'est envoyé à un service
+extérieur, pas même pour l'intelligence artificielle.
 
 Logiciel libre sous licence EUPL 1.2 : pas de clé de licence, pas de limite d'utilisateurs, pas de
 date d'expiration.
@@ -79,7 +79,39 @@ Le script écrit dans `dist/` l'archive de l'application et celle du modèle de 
 gigaoctets chacune), avec leurs fichiers `.sha256`. L'option `--no-model` ne construit que la
 première, sans besoin d'Ollama : elle suffit pour une mise à jour si le modèle n'a pas changé.
 
-## Construire depuis les sources
+## Configuration
+
+- `src/main/resources/config/application.yaml` et `indexes.yaml` sont les modèles livrés.
+  L'installateur les copie dans `/etc/intracherche/`, où se trouvent les valeurs propres au site.
+  L'onglet Configuration du panneau d'administration permet de les modifier.
+- `indexes.yaml` déclare les index (un cœur Solr chacun), qui les voit (`visibleToGroups`) et quels
+  partages SMB les alimentent. Les droits de chaque fichier s'appliquent toujours à l'intérieur d'un
+  index visible.
+
+```yaml
+indexes:
+  - coreName: HR_Documents
+    visibleToGroups: [HR]            # groupes AD (sAMAccountName), ou ALL
+    ocr: true
+    indexedDirs:
+      - mountType: SMB
+        smbServer: hr-server
+        smbShare: HR_Docs
+        smbUser: cs_indexer          # compte de service qui lit le partage
+        smbPassword: secret
+```
+
+La liste complète des champs est documentée dans les commentaires d'`indexes.yaml` et dans
+[`doc/INSTALL.md`](doc/INSTALL.md). Après une modification, redémarrez le service :
+`sudo systemctl restart intracherche`.
+
+## Développer
+
+Cette section s'adresse à ceux qui modifient le code. Pour installer IntraCherche, le
+[script de construction des archives](#construire-les-archives-dinstallation) suffit : il compile
+tout.
+
+### Compiler et tester
 
 L'interface d'abord : Vite l'écrit dans `src/main/resources/static/`, qui n'est pas versionné, et le
 JAR la sert depuis ce dossier. Java 21, Maven et Node sont nécessaires.
@@ -111,32 +143,6 @@ Créez-le une fois :
 ```bash
 sudo install -d -o $USER -g $USER -m 755 /var/log/intracherche
 ```
-
-## Configuration
-
-- `src/main/resources/config/application.yaml` et `indexes.yaml` sont les modèles livrés.
-  L'installateur les copie dans `/etc/intracherche/`, où se trouvent les valeurs propres au site.
-  L'onglet Configuration du panneau d'administration permet de les modifier.
-- `indexes.yaml` déclare les index (un cœur Solr chacun), qui les voit (`visibleToGroups`) et quels
-  partages SMB les alimentent. Les droits de chaque fichier s'appliquent toujours à l'intérieur d'un
-  index visible.
-
-```yaml
-indexes:
-  - coreName: HR_Documents
-    visibleToGroups: [HR]            # groupes AD (sAMAccountName), ou ALL
-    ocr: true
-    indexedDirs:
-      - mountType: SMB
-        smbServer: hr-server
-        smbShare: HR_Docs
-        smbUser: cs_indexer          # compte de service qui lit le partage
-        smbPassword: secret
-```
-
-La liste complète des champs est documentée dans les commentaires d'`indexes.yaml` et dans
-[`doc/INSTALL.md`](doc/INSTALL.md). Après une modification, redémarrez le service :
-`sudo systemctl restart intracherche`.
 
 ## Contribuer et licence
 

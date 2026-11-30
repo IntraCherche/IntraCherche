@@ -21,6 +21,6 @@ Sign off each commit (`git commit -s`) to state this.
 
 ## Practicalities
 
-- Build and test as described in `README.md` (sections « Construire depuis les sources » and « Construire les archives d'installation ») and the header of `distribution/build-distrib.sh`.
+- Build and test as described in `README.md` (sections « Développer » and « Construire les archives d'installation ») and the header of `distribution/build-distrib.sh`.
 - Keep a change focused, with a test when behaviour changes, and add one short line to `CHANGELOG.md`.
 - Security problems: do not open a public issue; write to contact@intracherche.fr.
