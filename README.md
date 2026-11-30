@@ -1,70 +1,112 @@
 # IntraCherche
 
-**Find any document, without any data leaving your organisation.**
+**Retrouvez n'importe quel document, sans qu'aucune donnée ne quitte votre organisation.**
 
-IntraCherche is a document search engine that runs on your own server, with no Internet
-connection. It indexes your Windows (SMB) file shares, scanned pages included, and shows each
-user only the documents their Active Directory rights allow. An assistant, Sherlock, answers
-questions in French from the documents themselves and quotes the passages it relies on. Nothing
-is sent to an outside service, not even for the AI.
+> *In English: IntraCherche is a self-hosted, offline document search engine for SMB file shares
+> and Active Directory, designed for French-speaking organisations. Documentation is in French,
+> except for the security policy and the contribution guide.*
 
-Free software under the EUPL 1.2: no licence key, no user limit, no expiry date.
+IntraCherche est un moteur de recherche documentaire qui fonctionne sur votre propre serveur, sans
+connexion à Internet. Il indexe vos partages de fichiers Windows (SMB), pages scannées comprises,
+et ne montre à chaque utilisateur que les documents auxquels ses droits Active Directory lui donnent
+accès. Un assistant, Sherlock, répond en français aux questions à partir des documents eux-mêmes et
+cite les passages sur lesquels il s'appuie. Rien n'est envoyé à un service extérieur, pas même pour
+l'intelligence artificielle.
 
-> En français : voir [`doc/INSTALL.md`](doc/INSTALL.md) (installation),
-> [`doc/OFFRE.md`](doc/OFFRE.md) (installation sur site, assistance) et
-> [intracherche.eu](https://intracherche.eu). Essayez la [démonstration](https://try.intracherche.eu) en ligne sur le site.
+Logiciel libre sous licence EUPL 1.2 : pas de clé de licence, pas de limite d'utilisateurs, pas de
+date d'expiration.
 
-## What it does
+[Installation](doc/INSTALL.md) · [Installation sur site et assistance](doc/OFFRE.md) ·
+[intracherche.eu](https://intracherche.eu) · [démonstration en ligne](https://try.intracherche.eu)
 
-- **Search** across PDF, Word, Excel, PowerPoint, OpenDocument, e-mail and text files; scanned
-  pages are read with OCR, so they are found like any other page. Search by meaning is supported.
-- **Rights respected**: the access rights of the directory (Active Directory, LDAPS) and of each
-  file decide what appears in the results. A document a user may not read never shows up for them.
-- **Sherlock**: ask a question in French and get a written answer with checked quotations. It runs
-  on your server through Ollama; a graphics card makes answers arrive in seconds.
-- **Offline by design**: no cloud service, no telemetry, no call to the outside. Updates arrive as
-  an archive that your administrator verifies, never automatically.
+## Ce que fait IntraCherche
 
-## Sources: SMB shares only
+- **Rechercher** dans les fichiers PDF, Word, Excel, PowerPoint, OpenDocument, les courriels et les
+  fichiers texte ; les pages scannées sont lues par reconnaissance de caractères (OCR) et se
+  retrouvent comme les autres. La recherche par le sens est prise en charge.
+- **Respecter les droits** : les droits d'accès de l'annuaire (Active Directory, LDAPS) et de chaque
+  fichier décident de ce qui apparaît dans les résultats. Un document qu'un utilisateur n'a pas le
+  droit de lire ne lui est jamais montré.
+- **Sherlock** : posez une question en français et recevez une réponse rédigée, avec des citations
+  vérifiées. Il fonctionne sur votre serveur grâce à Ollama ; avec une carte graphique, les réponses
+  arrivent en quelques secondes.
+- **Fonctionner hors ligne** : aucun service en nuage, aucune télémétrie, aucun appel vers
+  l'extérieur. Les mises à jour arrivent sous forme d'une archive que votre administrateur vérifie,
+  jamais automatiquement.
 
-The only supported source today is **SMB network shares** (`mountType: SMB`), read with a
-service account. Local directories and other protocols are not supported in production. Authentication
-is Active Directory over LDAPS.
+## Sources : partages SMB uniquement
 
-## Install
+La seule source prise en charge aujourd'hui est le **partage réseau SMB** (`mountType: SMB`), lu
+avec un compte de service. Les répertoires locaux et les autres protocoles ne sont pas pris en
+charge en production. L'authentification se fait auprès d'Active Directory en LDAPS.
 
-Production installs target **Debian 13** (x86-64) and are done from a ready-to-install archive,
-without Internet access on the server. The guide, in French, is [`doc/INSTALL.md`](doc/INSTALL.md);
-sizing examples are in [`doc/Configuration_de_reference.md`](doc/Configuration_de_reference.md).
-Installing the archives, keeping them up to date and answering questions is what the paid offer
-covers (see [`doc/OFFRE.md`](doc/OFFRE.md)); the software itself is free.
+## Installer
 
-## Build from source
+Les installations en production visent **Debian 13** (x86-64) et se font à partir d'une archive
+prête à installer, sans accès à Internet sur le serveur. Voir le
+[guide d'installation](doc/INSTALL.md) et les
+[exemples de dimensionnement](doc/Configuration_de_reference.md). L'installation des archives, leur
+mise à jour et la réponse à vos questions font l'objet de l'[offre payante](doc/OFFRE.md) ; le
+logiciel lui-même est libre.
 
-Frontend first: Vite writes it into `src/main/resources/static/`, which is not versioned, and the
-JAR serves it from there. Java 21 and Node are required.
+### Où télécharger une version prête à installer ?
+
+IntraCherche est publié sous forme de code source : aucune archive prête à installer n'est proposée
+au téléchargement sur GitHub. Deux possibilités :
+
+- **la construire vous-même**, gratuitement (voir ci-dessous), puis suivre le
+  [guide d'installation](doc/INSTALL.md) ;
+- **souscrire à l'[assistance technique](doc/OFFRE.md)** pour recevoir des versions prêtes à
+  installer et signées numériquement.
+
+### Construire les archives d'installation
+
+Sur une machine Linux x86-64 connectée à Internet, avec les outils suivants :
+
+- JDK 21 et Maven ;
+- Node.js (20.19 ou plus récent dans la série 20, ou 22.12 et suivantes) et npm ;
+- Python 3.11 ou plus récent, avec `pip` ;
+- [uv](https://docs.astral.sh/uv/) ;
+- [Ollama](https://ollama.com), pour télécharger le modèle de langage de Sherlock ;
+- pandoc et LibreOffice, pour produire le guide d'installation en ODT et PDF ;
+- `curl`, `tar`, `zstd` et `sha256sum`.
+
+```bash
+./distribution/build-distrib.sh
+```
+
+Le script écrit dans `dist/` l'archive de l'application et celle du modèle de langage (plusieurs
+gigaoctets chacune), avec leurs fichiers `.sha256`. L'option `--no-model` ne construit que la
+première, sans besoin d'Ollama : elle suffit pour une mise à jour si le modèle n'a pas changé.
+
+## Construire depuis les sources
+
+L'interface d'abord : Vite l'écrit dans `src/main/resources/static/`, qui n'est pas versionné, et le
+JAR la sert depuis ce dossier. Java 21, Maven et Node sont nécessaires.
 
 ```bash
 (cd src/ui-vue && npm ci && npm run build)
 mvn clean install
 ```
 
-Run the tests with `mvn test`. Tests that need a demo Solr or an Ollama server skip themselves when
-it is not reachable; pass `-Dsherlock.ollamaUrl=http://host:11434` to point the language-model
-tests at a given Ollama.
+Les tests se lancent avec `mvn test`. Ceux qui ont besoin d'un Solr de démonstration ou d'un serveur
+Ollama sont ignorés s'il n'est pas joignable ; `-Dsherlock.ollamaUrl=http://hôte:11434` désigne
+l'Ollama à utiliser pour les tests du modèle de langage.
 
-### Running on a development machine
+### Lancer sur un poste de développement
 
-The application needs a Solr, the Python services (embeddings, reranker, OCR, entity recognition)
-and Ollama, so the practical way to run it is the install bundle above. To run the Java
-application from sources, put your settings in `config/application-local.yaml` and
-`config/indexes-test.yaml` at the repository root (both gitignored: they hold credentials), then:
+L'application a besoin d'un Solr, des services Python (plongements, reclassement, OCR,
+reconnaissance d'entités) et d'Ollama : le plus simple pour la faire tourner est d'utiliser
+l'archive d'installation ci-dessus. Pour lancer l'application Java depuis les sources, placez vos
+réglages dans `config/application-local.yaml` et `config/indexes-test.yaml` à la racine du dépôt
+(tous deux ignorés par git : ils contiennent des identifiants), puis :
 
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Logs go to a fixed location, `/var/log/intracherche`, on every machine. Create it once:
+Les journaux vont dans un emplacement fixe, `/var/log/intracherche`, sur toutes les machines.
+Créez-le une fois :
 
 ```bash
 sudo install -d -o $USER -g $USER -m 755 /var/log/intracherche
@@ -72,28 +114,31 @@ sudo install -d -o $USER -g $USER -m 755 /var/log/intracherche
 
 ## Configuration
 
-- `src/main/resources/config/application.yaml` and `indexes.yaml` are the bundled templates. The
-  installer copies them to `/etc/intracherche/`, where the site-specific values live.
-- `indexes.yaml` declares the indexes (one Solr core each), who sees them (`visibleToGroups`) and
-  which SMB shares feed them. Each file's own rights still apply inside a visible index.
+- `src/main/resources/config/application.yaml` et `indexes.yaml` sont les modèles livrés.
+  L'installateur les copie dans `/etc/intracherche/`, où se trouvent les valeurs propres au site.
+  L'onglet Configuration du panneau d'administration permet de les modifier.
+- `indexes.yaml` déclare les index (un cœur Solr chacun), qui les voit (`visibleToGroups`) et quels
+  partages SMB les alimentent. Les droits de chaque fichier s'appliquent toujours à l'intérieur d'un
+  index visible.
 
 ```yaml
 indexes:
   - coreName: HR_Documents
-    visibleToGroups: [HR]            # AD groups (sAMAccountName), or ALL
+    visibleToGroups: [HR]            # groupes AD (sAMAccountName), ou ALL
     ocr: true
     indexedDirs:
       - mountType: SMB
         smbServer: hr-server
         smbShare: HR_Docs
-        smbUser: cs_indexer          # service account that reads the share
+        smbUser: cs_indexer          # compte de service qui lit le partage
         smbPassword: secret
 ```
 
-The full list of fields is documented in the comments of `indexes.yaml` and in `doc/INSTALL.md`.
-Restart the service after any change: `sudo systemctl restart intracherche`.
+La liste complète des champs est documentée dans les commentaires d'`indexes.yaml` et dans
+[`doc/INSTALL.md`](doc/INSTALL.md). Après une modification, redémarrez le service :
+`sudo systemctl restart intracherche`.
 
-## Contributing and licence
+## Contribuer et licence
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). IntraCherche is licensed under the European Union Public
-Licence v. 1.2 (EUPL-1.2); see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Voir [`CONTRIBUTING.md`](CONTRIBUTING.md). IntraCherche est distribué sous la licence publique de
+l'Union européenne v. 1.2 (EUPL-1.2) ; voir [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE).
