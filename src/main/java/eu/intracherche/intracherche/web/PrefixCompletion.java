@@ -47,7 +47,7 @@ final class PrefixCompletion {
     /** A word in progress, possibly with inner apostrophes or hyphens: "l'aff", "saint-mi". */
     private static final Pattern PLAIN_WORD = Pattern.compile("[\\p{L}\\p{N}]+(?:['’-][\\p{L}\\p{N}]+)*");
     /** The last whitespace-separated token, at the very end of the query: an optional + or - and the word. */
-    private static final Pattern LAST_TOKEN = Pattern.compile("([+-]?)(\\S+)$");
+    private static final Pattern LAST_TOKEN = Pattern.compile("(?<!\\S)([+-]?)(\\S+)$");
     private static final List<String> OPERATORS = List.of("AND", "OR", "NOT");
 
     /** The word being typed: where it starts in the query, the + or - before it, and the word. */

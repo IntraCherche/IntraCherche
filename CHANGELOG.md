@@ -4,6 +4,15 @@ Toutes les modifications notables d'IntraCherche sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le
 projet applique le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [3.5.1] — 2026-12-03
+
+### Sécurité
+
+- Les mots de passe enregistrés de l'annuaire et du courrier ne sont plus envoyés à une nouvelle adresse saisie dans le panneau d'administration, ni sans chiffrement : il faut les saisir à nouveau (le réglage STARTTLS passe dans les réglages courants).
+- Les services Python utilisent des bibliothèques à jour (Pillow, certifi, filelock, setuptools), de même que l'outillage de l'interface.
+- Le service OCR n'accepte plus que des images PNG.
+- La vérification des adresses électroniques et la complétion de recherche ne peuvent plus être ralenties par une saisie très longue.
+
 ## [3.5.0] — 2026-11-27
 
 ### Ajouté

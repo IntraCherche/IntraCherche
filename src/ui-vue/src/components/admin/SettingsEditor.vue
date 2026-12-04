@@ -214,7 +214,7 @@ const severityLabel: Record<string, string> = { error: 'Erreur', warning: 'Atten
               <button class="se-btn" :disabled="busy" @click="testMail">Envoyer un message d'essai</button>
             </div>
             <span v-if="mailResult" :class="mailResult.ok ? 'se-ok' : 'se-bad'">{{ mailResult.message }}</span>
-            <div class="se-help">Utilise les valeurs saisies ci-dessus, enregistrées ou non (le mot de passe laissé vide est celui déjà enregistré). Sans serveur de courrier, aucun courriel n'est envoyé : les alertes restent visibles dans la cloche de l'application.</div>
+            <div class="se-help">Utilise les valeurs saisies ci-dessus, enregistrées ou non (le mot de passe laissé vide est celui déjà enregistré, tant que le serveur, le port, le compte et le chiffrement le protègent comme avant). Sans serveur de courrier, aucun courriel n'est envoyé : les alertes restent visibles dans la cloche de l'application.</div>
           </div>
         </section>
 

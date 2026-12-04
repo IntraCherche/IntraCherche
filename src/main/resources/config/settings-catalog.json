@@ -746,7 +746,7 @@
  },
  {
   "key": "spring.mail.properties.mail.smtp.starttls.enable",
-  "tier": "advanced",
+  "tier": "common",
   "group": "Courriel des alertes",
   "label": "Chiffrer la connexion (STARTTLS)",
   "type": "bool",

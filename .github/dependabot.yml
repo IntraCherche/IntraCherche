@@ -1,23 +1,52 @@
 version: 2
+# One grouped pull request per directory. Major versions are upgraded by hand; security updates are not affected.
 updates:
   - package-ecosystem: maven
     directory: /
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: npm
     directory: /src/ui-vue
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: uv
     directory: /ner-service
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: uv
     directory: /ocr-service
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: uv
     directory: /embedding-service
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: uv
     directory: /reranker-service
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch: {patterns: ["*"], update-types: [minor, patch]}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}

@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import java.util.regex.Pattern;
 
 /**
  * Reads and writes the settings of application.yaml that the catalog
@@ -149,6 +150,11 @@ public class SettingsEditorService {
         return out;
     }
 
+    /** Dot-separated domain labels and possessive quantifiers: linear on any input. */
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++");
+
+    private static boolean isEmailAddress(String s) { return s.length() <= 254 && EMAIL.matcher(s).matches(); }
+
     private static final Object INVALID = new Object();
     /** A secret left blank: the stored one stays. */
     private static final Object KEEP = new Object();
@@ -223,7 +229,7 @@ public class SettingsEditorService {
             case "email" -> {
                 if (blank) return null;
                 String m = String.valueOf(raw).trim();
-                if (!m.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) return fail(findings, where, "Adresse électronique invalide.");
+                if (!isEmailAddress(m)) return fail(findings, where, "Adresse électronique invalide.");
                 return m;
             }
             default -> {   // string
@@ -274,7 +280,15 @@ public class SettingsEditorService {
             findings.add(new Finding(ConfigCheckService.ERROR, "application.yaml", "reranker.candidates",
                     "Doit dépasser le nombre d'extraits donnés au modèle (llm.maxSnippets = " + s + ")."));
         }
-        if (typed.keySet().stream().anyMatch(k -> k.startsWith("spring.ldap.") || k.startsWith("spring.security.ldap."))) {
+        Map<String, Object> stored = mergedFlat(new LinkedHashMap<>());
+        if (mailPasswordWouldFollow(merged, stored, typed)) {
+            findings.add(new Finding(ConfigCheckService.ERROR, "application.yaml", "spring.mail.password",
+                    MAIL_PASSWORD_AGAIN));
+        }
+        if (ldapPasswordWouldFollow(effective(merged, "spring.ldap.urls"), stored, typed)) {
+            findings.add(new Finding(ConfigCheckService.ERROR, "application.yaml", "spring.ldap.password",
+                    LDAP_PASSWORD_AGAIN));
+        } else if (typed.keySet().stream().anyMatch(k -> k.startsWith("spring.ldap.") || k.startsWith("spring.security.ldap."))) {
             ldapTester.test(str(merged.get("spring.ldap.urls")), str(merged.get("spring.ldap.base")),
                     str(merged.get("spring.ldap.username")),
                     ldapPassword(typed), str(merged.get("spring.security.ldap.user.search-base")))
@@ -290,6 +304,54 @@ public class SettingsEditorService {
     }
 
     private static String str(Object o) { return o == null ? "" : String.valueOf(o); }
+
+    // ── Stored passwords stay with their server ───────────────────────────────
+    // A password field left blank means "keep the stored one". That must not reach a server
+    // other than the one it was stored for, or whoever uses the panel could point the address
+    // at their own machine and read the password there.
+
+    private static final String LDAP_PASSWORD_AGAIN = "L'adresse de l'annuaire change : saisissez à nouveau "
+            + "le mot de passe du compte. Le mot de passe enregistré n'est pas envoyé à une autre adresse.";
+    private static final String MAIL_PASSWORD_AGAIN = "Le serveur de courrier, le port ou le compte d'envoi change, "
+            + "ou le chiffrement est désactivé : "
+            + "saisissez à nouveau le mot de passe, ou videz le compte d'envoi. Le mot de passe enregistré n'est "
+            + "envoyé ni à un autre serveur, ni sans le chiffrement.";
+
+    /** The setting as the application would read it: from the files, else from the environment. */
+    private String effective(Map<String, Object> flat, String key) {
+        Object v = flat.get(key);
+        return v != null ? String.valueOf(v) : env.getProperty(key, "");
+    }
+
+    private static boolean typedSecret(Map<String, Object> typed, String key) {
+        return typed.get(key) instanceof String p && !p.isBlank();
+    }
+
+    private boolean ldapPasswordWouldFollow(String urls, Map<String, Object> stored, Map<String, Object> typed) {
+        return !typedSecret(typed, "spring.ldap.password") && !currentLdapPassword().isBlank()
+                && !urls.trim().equalsIgnoreCase(effective(stored, "spring.ldap.urls").trim());
+    }
+
+    private boolean mailPasswordWouldFollow(Map<String, Object> next, Map<String, Object> stored,
+                                            Map<String, Object> typed) {
+        if (typedSecret(typed, "spring.mail.password") || currentSecret("spring.mail.password").isBlank()) return false;
+        String host = effective(next, "spring.mail.host").trim();
+        // Without a server or an account nothing is sent; adding either back is checked then.
+        if (host.isEmpty() || effective(next, "spring.mail.username").isBlank()) return false;
+        return !host.equalsIgnoreCase(effective(stored, "spring.mail.host").trim())
+                || !mailPort(next).equals(mailPort(stored))
+                || effective(stored, "spring.mail.username").isBlank()
+                || starttls(stored) && !starttls(next);
+    }
+
+    private boolean starttls(Map<String, Object> flat) {
+        return !"false".equalsIgnoreCase(effective(flat, "spring.mail.properties.mail.smtp.starttls.enable").trim());
+    }
+
+    private String mailPort(Map<String, Object> flat) {
+        String port = effective(flat, "spring.mail.port").trim();
+        return port.isEmpty() ? "587" : port;
+    }
 
     /** The password to try: the one being typed, else the one in the file, else the running one. */
     private String ldapPassword(Map<String, Object> typed) {
@@ -307,7 +369,7 @@ public class SettingsEditorService {
 
     /** Sends a test message with the mail settings typed (blank ones fall back to the current settings). */
     public java.util.Optional<String> testMail(Map<String, Object> candidate, String to) {
-        if (to == null || !to.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))
+        if (to == null || !isEmailAddress(to.trim()))
             return java.util.Optional.of("Indiquez l'adresse qui recevra le message d'essai.");
         Map<String, Object> merged = mergedFlat(new LinkedHashMap<>());
         java.util.function.Function<String, String> pick = key -> {
@@ -326,8 +388,19 @@ public class SettingsEditorService {
         if (auth && pick.apply("spring.mail.username").isBlank())
             return java.util.Optional.of("Le serveur est réglé pour demander une connexion, mais aucun compte d'envoi n'est renseigné : "
                     + "renseignez le compte et son mot de passe, ou désactivez « Le serveur demande une connexion » dans les réglages avancés.");
+        // With authentication off no credentials are handed over: the mail library would still use them.
+        String user = auth ? pick.apply("spring.mail.username") : "";
+        if (auth) {
+            Map<String, Object> next = new LinkedHashMap<>(merged);
+            for (String key : List.of("spring.mail.host", "spring.mail.port", "spring.mail.username",
+                    "spring.mail.properties.mail.smtp.starttls.enable"))
+                next.put(key, pick.apply(key));
+            if (mailPasswordWouldFollow(next, merged, candidate)) return java.util.Optional.of(MAIL_PASSWORD_AGAIN);
+        } else {
+            pwd = "";
+        }
         if (mailTester == null) return java.util.Optional.of("Essai indisponible.");
-        return mailTester.send(host, port, pick.apply("spring.mail.username"), pwd, auth, tls,
+        return mailTester.send(host, port, user, pwd, auth, tls,
                 from.isBlank() ? to.trim() : from, to.trim());
     }
 
@@ -338,7 +411,9 @@ public class SettingsEditorService {
             Object v = candidate.get(key);
             return v instanceof String t && !t.isBlank() ? t.trim() : str(merged.get(key));
         };
-        String pwd = candidate.get("spring.ldap.password") instanceof String p && !p.isBlank() ? p : currentLdapPassword();
+        if (ldapPasswordWouldFollow(pick.apply("spring.ldap.urls"), merged, candidate))
+            return java.util.Optional.of(LDAP_PASSWORD_AGAIN);
+        String pwd = ldapPassword(candidate);
         return ldapTester.test(pick.apply("spring.ldap.urls"), pick.apply("spring.ldap.base"),
                 pick.apply("spring.ldap.username"), pwd, pick.apply("spring.security.ldap.user.search-base"));
     }

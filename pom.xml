@@ -6,7 +6,7 @@
 
     <groupId>eu.intracherche</groupId>
     <artifactId>intracherche</artifactId>
-    <version>3.5.0</version>
+    <version>3.5.1</version>
     <name>IntraCherche</name>
 
     <properties>

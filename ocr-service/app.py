@@ -83,7 +83,8 @@ _ocr_executor = ThreadPoolExecutor(max_workers=1)
 def _decode_image(contents: bytes) -> np.ndarray:
     """Raises ValueError (-> 400) when `contents` isn't a decodable image, not an engine error."""
     try:
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        # The application only sends PNG: no other Pillow decoder is exposed to the input.
+        image = Image.open(io.BytesIO(contents), formats=["PNG"]).convert("RGB")
     except (UnidentifiedImageError, OSError) as e:
         raise ValueError(f"not a decodable image: {e}") from e
     image.thumbnail((2500, 2500))

@@ -5,10 +5,12 @@ import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.util.NamedList;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class PrefixCompletionTest {
 
@@ -31,6 +33,12 @@ class PrefixCompletionTest {
         assertThat(PrefixCompletion.lastWord("eau AND")).isEmpty();
         assertThat(PrefixCompletion.lastWord("")).isEmpty();
         assertThat(PrefixCompletion.lastWord(null)).isEmpty();
+    }
+
+    @Test
+    void a_very_long_token_followed_by_a_space_is_rejected_quickly() {
+        assertTimeout(Duration.ofSeconds(1), () ->
+                assertThat(PrefixCompletion.lastWord("!".repeat(100_000) + " ")).isEmpty());
     }
 
     @Test
