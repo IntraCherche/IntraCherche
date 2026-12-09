@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
@@ -39,6 +43,47 @@ class PrefixCompletionTest {
     void a_very_long_token_followed_by_a_space_is_rejected_quickly() {
         assertTimeout(Duration.ofSeconds(1), () ->
                 assertThat(PrefixCompletion.lastWord("!".repeat(100_000) + " ")).isEmpty());
+    }
+
+    @Test
+    void a_very_long_token_at_the_end_is_handled_quickly() {
+        assertTimeout(Duration.ofSeconds(1), () -> {
+            assertThat(PrefixCompletion.lastWord("!".repeat(100_000))).isEmpty();
+            assertThat(PrefixCompletion.lastWord("a".repeat(100_000) + "!")).isEmpty();
+            assertThat(PrefixCompletion.lastWord("+" + "a".repeat(100_000))).isPresent();
+            assertThat(PrefixCompletion.lastWord(" ".repeat(100_000))).isEmpty();
+        });
+    }
+
+    @Test
+    void a_query_ending_in_a_line_break_has_no_word_in_progress() {
+        assertThat(PrefixCompletion.lastWord("fauvil\n")).isEmpty();
+        assertThat(PrefixCompletion.lastWord("police\tfauvil")).contains(new Prefix(7, "", "fauvil"));
+    }
+
+    /** The pattern lastWord used before: kept here to prove the plain scan reads queries the same way. */
+    private static Optional<Prefix> lastWordByPattern(String q) {
+        Matcher token = Pattern.compile("(?<!\\S)([+-]?)(\\S+)$").matcher(q);
+        if (!token.find()) return Optional.empty();
+        String word = token.group(2);
+        if (!Pattern.matches("[\\p{L}\\p{N}]+(?:['’-][\\p{L}\\p{N}]+)*", word)
+                || List.of("AND", "OR", "NOT").contains(word) || word.length() < 3) {
+            return Optional.empty();
+        }
+        return Optional.of(new Prefix(token.start(), token.group(1), word));
+    }
+
+    @Test
+    void the_plain_scan_agrees_with_the_pattern_it_replaced_on_random_queries() {
+        // Not ending in a line break: the pattern's "$" also matched before a final one, which is not wanted.
+        String alphabet = "abcAND OR NOTé+-'’\" *:!\t\n\r\u000B\f\u00A0\u2003";
+        Random random = new Random(42);
+        for (int n = 0; n < 200_000; n++) {
+            StringBuilder q = new StringBuilder();
+            for (int i = random.nextInt(14); i > 0; i--) q.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            if (q.length() > 0 && "\n\r".indexOf(q.charAt(q.length() - 1)) >= 0) continue;
+            assertThat(PrefixCompletion.lastWord(q.toString())).as("query [%s]", q).isEqualTo(lastWordByPattern(q.toString()));
+        }
     }
 
     @Test

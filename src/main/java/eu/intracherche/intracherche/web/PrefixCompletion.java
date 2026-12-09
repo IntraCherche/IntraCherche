@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -46,8 +45,6 @@ final class PrefixCompletion {
 
     /** A word in progress, possibly with inner apostrophes or hyphens: "l'aff", "saint-mi". */
     private static final Pattern PLAIN_WORD = Pattern.compile("[\\p{L}\\p{N}]+(?:['’-][\\p{L}\\p{N}]+)*");
-    /** The last whitespace-separated token, at the very end of the query: an optional + or - and the word. */
-    private static final Pattern LAST_TOKEN = Pattern.compile("(?<!\\S)([+-]?)(\\S+)$");
     private static final List<String> OPERATORS = List.of("AND", "OR", "NOT");
 
     /** The word being typed: where it starts in the query, the + or - before it, and the word. */
@@ -64,14 +61,24 @@ final class PrefixCompletion {
      */
     static Optional<Prefix> lastWord(String q) {
         if (q == null) return Optional.empty();
-        Matcher token = LAST_TOKEN.matcher(q);
-        if (!token.find()) return Optional.empty();
-        String word = token.group(2);
+        // The last token: what follows the last whitespace, up to the very end of the query. Scanned
+        // backwards, once: no pattern to backtrack on, whatever a user pastes in.
+        int start = q.length();
+        while (start > 0 && !isSpace(q.charAt(start - 1))) start--;
+        if (start == q.length()) return Optional.empty();
+        boolean signed = (q.charAt(start) == '+' || q.charAt(start) == '-') && start + 1 < q.length();
+        String sign = signed ? q.substring(start, start + 1) : "";
+        String word = q.substring(signed ? start + 1 : start);
         if (!PLAIN_WORD.matcher(word).matches() || OPERATORS.contains(word)
                 || word.length() < MIN_PREFIX_LENGTH) {
             return Optional.empty();
         }
-        return Optional.of(new Prefix(token.start(), token.group(1), word));
+        return Optional.of(new Prefix(start, sign, word));
+    }
+
+    /** The ASCII whitespace that separates the words of a query: space, tab, line breaks, vertical tab, form feed. */
+    private static boolean isSpace(char c) {
+        return c == ' ' || (c >= '\t' && c <= '\r');
     }
 
     /** The terms request for one core: its most frequent words starting with the prefix. */
