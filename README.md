@@ -34,6 +34,19 @@ date d'expiration.
   l'extérieur. Les mises à jour arrivent sous forme d'une archive que votre administrateur vérifie,
   jamais automatiquement.
 
+## Historique
+
+IntraCherche n'est pas un projet récent : seul son code public l'est.
+
+- **Juillet 2012** : première ligne de code.
+- **2015** : première mise en service dans une grande organisation publique française. Le logiciel
+  est aujourd'hui utilisé dans deux grandes organisations publiques françaises.
+- **2026** : la version 3, réécrite avec l'aide de modèles d'IA, d'abord locaux puis de pointe, et
+  dotée de Sherlock, un assistant qui fonctionne en local.
+- **Novembre 2026** : le code est ouvert sous licence EUPL 1.2. Il était propriétaire jusque-là.
+
+L'historique Git public commence à l'ouverture du code : les années précédentes n'y figurent pas.
+
 ## Sources : partages SMB uniquement
 
 La seule source prise en charge aujourd'hui est le **partage réseau SMB** (`mountType: SMB`), lu
