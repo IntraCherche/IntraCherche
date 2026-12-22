@@ -3,11 +3,13 @@
 **Retrouvez n'importe quel document, sans qu'aucune donnée ne quitte votre organisation.**
 
 > *In English: IntraCherche is a self-hosted, offline document search engine for SMB file shares
-> and Active Directory, designed for French-speaking organisations. Documentation is in French,
-> except for the security policy and the contribution guide.*
+> (Windows or Samba) with Active Directory (Microsoft or Samba AD), designed for French-speaking
+> organisations. No Windows Server is required, so it fits into a Linux-only environment.
+> Documentation is in French, except for the security policy, the contribution guide and the
+> [English overview](README.en.md) with its [architecture notes](doc/ARCHITECTURE.md).*
 
 IntraCherche est un moteur de recherche documentaire qui fonctionne sur votre propre serveur, sans
-connexion à Internet. Il indexe vos partages de fichiers Windows (SMB), pages scannées comprises, et
+connexion à Internet. Il indexe vos partages de fichiers SMB (Windows ou Samba), pages scannées comprises, et
 ne montre à chaque utilisateur que les documents auxquels ses droits Active Directory lui donnent
 accès. Un assistant bibliothécaire, Sherlock, répond en français aux questions à partir des
 documents eux-mêmes et cite les passages sur lesquels il s'appuie. Rien n'est envoyé à un service
@@ -52,6 +54,17 @@ L'historique Git public commence à l'ouverture du code : les années précéden
 La seule source prise en charge aujourd'hui est le **partage réseau SMB** (`mountType: SMB`), lu
 avec un compte de service. Les répertoires locaux et les autres protocoles ne sont pas pris en
 charge en production. L'authentification se fait auprès d'Active Directory en LDAPS.
+
+## Avec ou sans Windows Server
+
+IntraCherche fonctionne avec un Active Directory Microsoft comme avec un **Samba AD** sous Linux, et
+lit aussi bien les partages d'un serveur Windows que ceux d'un serveur **Samba**. Aucun serveur
+Windows n'est nécessaire : IntraCherche s'intègre dans un environnement entièrement Linux. La
+[démonstration en ligne](https://try.intracherche.eu) fonctionne avec Samba, sans aucun serveur
+Windows.
+
+Les droits appliqués sont des ACL de type Windows : un serveur de fichiers Samba doit les enregistrer
+(`vfs objects = acl_xattr`). Un annuaire OpenLDAP ou FreeIPA seul ne convient pas.
 
 ## Installer
 

@@ -47,6 +47,11 @@ un poste connecté, puis se copient sur le serveur (`scp`). Deux vérifications,
 - Accès réseau au contrôleur de domaine Active Directory (LDAPS, port 636) et aux partages SMB
   à indexer.
 
+Aucun serveur Windows n'est nécessaire : IntraCherche s'intègre dans un environnement entièrement
+Linux, avec **Samba AD** comme contrôleur de domaine et **Samba** comme serveur de fichiers. Les
+droits appliqués sont des ACL de type Windows : un serveur de fichiers Samba doit les enregistrer
+(`vfs objects = acl_xattr` dans `smb.conf`). Un annuaire OpenLDAP ou FreeIPA seul ne convient pas.
+
 ### Informations à préparer
 
 L'installateur ne pose aucune question : il génère `/etc/intracherche/application.yaml` avec des
@@ -189,6 +194,14 @@ Laissez `spring.security.ldap.user.search-filter` tel quel. Remplacez **tous** l
 Créez un groupe AD dédié à l'administration. Son SID s'obtient sous Windows par
 `(Get-ADGroup -Identity "<groupe>" -Properties ObjectSID).ObjectSID.Value`. Sans lui, le panneau
 d'administration reste fermé à tous.
+
+Avec Samba AD, sur le contrôleur de domaine :
+
+```bash
+sudo samba-tool group add "IntraCherche-Admin"
+sudo samba-tool group addmembers "IntraCherche-Admin" jdupont
+sudo samba-tool group show "IntraCherche-Admin" --attributes=objectSid
+```
 
 ### B. Connexion LDAPS au contrôleur de domaine (obligatoire)
 
